@@ -123,8 +123,31 @@ hooks:
     plugs: [network, network-bind, removable-media]
 
 parts:
+  openssl:
+    plugin: nil
+    source: https://openssl.org
+    source-checksum: sha256/809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+    build-packages:
+      - build-essential
+      - perl
+      - zlib1g-dev
+    override-build: |
+      ./Configure \
+        --prefix=/usr/local/ssl \
+        --openssldir=/usr/local/ssl \
+        --libdir=lib \
+        shared \
+        zlib
+      make -j${CRAFT_PARALLEL_BUILD_COUNT}
+      make install_sw DESTDIR="$CRAFT_PART_INSTALL"
+    prime:
+      - -usr/local/ssl/include
+      - -usr/local/ssl/lib/pkgconfig
+      - -usr/local/ssl/lib/*.a
+
   apache:
     plugin: autotools
+    after: [openssl]
     source: https://archive.apache.org/dist/httpd/httpd-2.4.71.tar.bz2
     source-checksum: sha256/2bc5da5a33c247341de082717d4ebcb5cb49e8b73a05b7fddf7d5d6dc2f8de62
 
@@ -134,7 +157,6 @@ parts:
       - libapr1-dev
       - libaprutil1-dev
       - libpcre2-dev
-      - libssl-dev
       - rsync
 
     stage-packages:
@@ -142,10 +164,15 @@ parts:
       - libapr1
       - libaprutil1
       - libpcre2-8-0
-    
+
+    build-environment:
+      - CPPFLAGS: -I$CRAFT_STAGE/usr/local/ssl/include
+      - LDFLAGS: -L$CRAFT_STAGE/usr/local/ssl/lib -Wl,-rpath,/snap/nextcloud/current/usr/local/ssl/lib
+
     autotools-configure-parameters:
       - --prefix=/
       - --with-mpm=event
+      - --with-ssl=$CRAFT_STAGE/usr/local/ssl
       - --enable-modules=none
       - --enable-mods-static="headers proxy proxy_fcgi setenvif env rewrite mime dir authz_core unixd alias ssl socache_shmcb slotmem_shm log_config logio brotli filter"
     
@@ -385,8 +412,8 @@ parts:
     plugin: cmake
 
     # Get from https://dev.mysql.com/downloads/mysql/
-    source: https://dev.mysql.com/get/Downloads/MySQL-8.4/mysql-8.4.13.1.tar.gz
-    source-checksum: md5/28962862ca8b6b3be19f878b0e749233
+    source: https://dev.mysql.com/get/Downloads/MySQL-8.4/mysql-8.4.13.tar.gz
+    source-checksum: md5/a6edcc422fcdfca29f6d48a5116acbdf
     cmake-parameters:
       - -DCMAKE_INSTALL_PREFIX=/
       - -DBUILD_CONFIG=mysql_release
