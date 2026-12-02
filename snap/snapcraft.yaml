@@ -123,6 +123,28 @@ hooks:
     plugs: [network, network-bind, removable-media]
 
 parts:
+  openssl:
+    plugin: nil
+    source: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
+    source-checksum: sha256/809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+    build-packages:
+      - build-essential
+      - perl
+      - zlib1g-dev
+    override-build: |
+      ./Configure \
+        --prefix=/usr/local/ssl \
+        --openssldir=/usr/local/ssl \
+        --libdir=lib \
+        shared \
+        zlib
+      make -j${CRAFT_PARALLEL_BUILD_COUNT}
+      make install_sw DESTDIR="$CRAFT_PART_INSTALL"
+    prime:
+      - -usr/local/ssl/include
+      - -usr/local/ssl/lib/pkgconfig
+      - -usr/local/ssl/lib/*.a
+
   apache:
     plugin: autotools
     source: https://archive.apache.org/dist/httpd/httpd-2.4.71.tar.bz2

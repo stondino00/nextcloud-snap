@@ -1,33 +1,60 @@
 #!/bin/sh
 
+# shellcheck source=src/common/utilities/common-utilities
+. "$SNAP/utilities/common-utilities"
+
 # shellcheck source=src/https/utilities/https-utilities
-. "$SNAP/utilities/https-utilities"
+include "https-utilities"
+# shellcheck source=src/apache/utilities/apache-utilities
+include "apache-utilities"
+# shellcheck source=src/php/utilities/php-utilities
+include "php-utilities"
+# shellcheck source=src/hooks/utilities/configuration-utilities
+include "configuration-utilities"
 
-mkdir -p "$SNAP_DATA/logs"
-chmod 750 "$SNAP_DATA/logs"
-
-# Make sure Nextcloud is installed and running
-echo "Making sure nextcloud is setup..."
-if ! setup-nextcloud; then
-	echo "Failed to setup nextcloud"
-        exit 1
-fi
-
-echo "All set! Running httpd..."
-
-# Rewrite live cert symlinks that aren't using the current symlink.
-# FIXME: Remove this migration once epochs and upgrade hooks are available.
+params=""
 if certificates_are_active; then
-	live_basename="$(basename "$(realpath "$LIVE_CERTS_DIRECTORY")")"
-	self_signed_basename="$(basename "$SELF_SIGNED_DIRECTORY")"
-	custom_basename="$(basename "$CUSTOM_DIRECTORY")"
-	if [ "$live_basename" = "$self_signed_basename" ]; then
-		activate_self_signed_certificate
-	elif [ "$live_basename" = "$custom_basename" ]; then
-		activate_custom_certificate
+	echo "Certificates have been activated: using HTTPS only"
+	params="$params -DEnableHTTPS"
+
+	# Enable HSTS if possible
+	if should_enable_hsts; then
+		echo "Certificates look to be in order: enabling HSTS"
+		params="$params -DEnableHSTS"
 	else
-		activate_certbot_certificate
+		echo "Certificates appear self-signed: disabling HSTS"
 	fi
+else
+	echo "No certificates are active: using HTTP only"
 fi
 
-httpd-wrapper "$@"
+if apache_http_compression_enabled; then
+	echo "HTTP compression is enabled"
+	params="$params -DEnableCompression"
+else
+	echo "HTTP compression is disabled"
+fi
+
+if debug_mode_enabled; then
+	params="$params -DDebug"
+fi
+
+if apache_notify_push_reverse_proxy_enabled; then
+	echo "notify_push reverse proxy is enabled"
+	params="$params -DEnableNotifyPushReverseProxy"
+else
+	echo "notify_push reverse proxy is disabled"
+fi
+
+
+HTTP_PORT="$(apache_http_port)"
+HTTPS_PORT="$(apache_https_port)"
+export HTTP_PORT
+export HTTPS_PORT
+
+export LD_LIBRARY_PATH="$SNAP/usr/local/ssl/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+# Disable shellcheck for quoting params, since we're building a command line
+# and these need to be separated by spaces
+# shellcheck disable=SC2086
+httpd -d "$SNAP" $params "$@"
