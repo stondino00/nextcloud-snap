@@ -125,8 +125,8 @@ hooks:
 parts:
   openssl:
     plugin: nil
-    source: https://openssl.org
-    source-checksum: sha256/<PASTE_SHA256_HERE>
+    source: https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz
+    source-checksum: sha256/809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
     build-packages:
       - build-essential
       - perl
