@@ -29,6 +29,4 @@ if certificates_are_active; then
 		activate_certbot_certificate
 	fi
 fi
-
-export LD_LIBRARY_PATH="$SNAP/usr/local/ssl/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 httpd-wrapper "$@"
